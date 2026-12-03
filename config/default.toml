@@ -1,0 +1,9 @@
+nemotron_model = "nvidia/nemotron-3-ultra-550b-a55b"
+nemotron_base_url = "https://integrate.api.nvidia.com/v1"
+agent_max_steps = 8
+rate_limit_per_minute = 20
+rate_limit_burst = 5
+stream_debounce_ms = 800
+max_ram_turns = 24
+max_tool_output_bytes = 16384
+

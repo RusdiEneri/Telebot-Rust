@@ -1,0 +1,15 @@
+/target
+.env
+.env.*
+!.env.example
+data/
+workspace/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.log
+.DS_Store
+Thumbs.db

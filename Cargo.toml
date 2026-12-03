@@ -1,0 +1,49 @@
+[package]
+name = "telebot-rust"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.94"
+description = "Production agentic Telegram bot powered by teloxide and NVIDIA NIM Nemotron"
+
+[dependencies]
+# Presentation (Telegram)
+teloxide = { version = "0.17", default-features = false, features = ["rustls", "rustls-native-roots", "macros", "ctrlc_handler"] }
+
+# Async Runtime & Utilities
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "time", "process", "sync", "fs", "io-util"] }
+futures = "0.3"
+async-trait = "0.1"
+
+# Serialization & Schema
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+schemars = "1.2"
+chrono = { version = "0.4", features = ["serde"] }
+
+# HTTP Client, SSE Streaming, & Retry
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "stream"] }
+eventsource-stream = "0.2"
+backon = "1.6"
+
+# Persistence & In-Memory Concurrency
+sqlx = { version = "0.9", default-features = false, features = ["sqlite", "runtime-tokio", "migrate", "macros", "derive", "chrono"] }
+dashmap = "6"
+
+# Configuration, Secrets, & Rate Limiting
+dotenvy = "0.15"
+secrecy = { version = "0.10", features = ["serde"] }
+governor = "0.10"
+
+# Errors & Observability
+thiserror = "2"
+anyhow = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json", "fmt"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
+
