@@ -86,6 +86,19 @@ impl AgentOrchestrator {
         user_text: &str,
         event_tx: Option<mpsc::Sender<AgentEvent>>,
     ) -> Result<String, AppError> {
+        self.handle_turn_with_thread(chat_id, None, user_id, user_text, event_tx)
+            .await
+    }
+
+    #[instrument(skip(self, user_text, event_tx), fields(chat_id, thread_id, user_id))]
+    pub async fn handle_turn_with_thread(
+        &self,
+        chat_id: i64,
+        thread_id: Option<i32>,
+        user_id: u64,
+        user_text: &str,
+        event_tx: Option<mpsc::Sender<AgentEvent>>,
+    ) -> Result<String, AppError> {
         if !self.access.is_allowed(user_id) {
             return Err(AppError::Unauthorized);
         }
@@ -113,6 +126,7 @@ impl AgentOrchestrator {
 
         let ctx = ToolContext {
             chat_id,
+            thread_id,
             user_id,
             is_admin,
             workspace_root: self.cfg.workspace_root.clone(),
@@ -132,10 +146,10 @@ impl AgentOrchestrator {
             event_tx.clone(),
         );
 
-        let result = match tokio::time::timeout(Duration::from_secs(180), run_fut).await {
+        let result = match tokio::time::timeout(Duration::from_secs(300), run_fut).await {
             Ok(inner) => inner,
             Err(_) => {
-                let msg = "Turn agent melewati batas waktu 180 detik.".to_string();
+                let msg = "Turn agent melewati batas waktu 300 detik.".to_string();
                 if let Some(tx) = &event_tx {
                     let _ = tx.send(AgentEvent::Failed(msg.clone())).await;
                 }

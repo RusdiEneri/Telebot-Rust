@@ -81,6 +81,7 @@ impl Tool for PingTool {
 fn test_ctx() -> ToolContext {
     ToolContext {
         chat_id: 1,
+        thread_id: None,
         user_id: 100,
         is_admin: false,
         workspace_root: PathBuf::from("."),

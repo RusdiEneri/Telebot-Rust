@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use teloxide::prelude::*;
-use teloxide::types::{MessageId, ParseMode};
+use teloxide::types::{MessageId, ParseMode, ThreadId};
 use teloxide::RequestError;
 
 use crate::agent::AgentEvent;
@@ -13,6 +13,7 @@ const STREAM_ROLLOVER_UTF16_UNITS: usize = 3400;
 pub struct TelegramStreamSink {
     bot: Bot,
     chat_id: ChatId,
+    thread_id: Option<ThreadId>,
     active_message_id: MessageId,
     buffer: String,
     last_sent_text: String,
@@ -26,12 +27,18 @@ impl TelegramStreamSink {
     pub async fn start(
         bot: Bot,
         chat_id: ChatId,
+        thread_id: Option<ThreadId>,
         debounce_ms: u64,
     ) -> Result<Self, RequestError> {
-        let sent = bot.send_message(chat_id, "Memproses...").await?;
+        let mut req = bot.send_message(chat_id, "Memproses...");
+        if let Some(tid) = thread_id {
+            req = req.message_thread_id(tid);
+        }
+        let sent = req.await?;
         Ok(Self {
             bot,
             chat_id,
+            thread_id,
             active_message_id: sent.id,
             buffer: String::new(),
             last_sent_text: "Memproses...".to_string(),
@@ -59,6 +66,10 @@ impl TelegramStreamSink {
             }
             AgentEvent::ToolFinished { .. } => {}
             AgentEvent::Completed(final_text) => {
+                let tail = self.think_filter.flush();
+                if !tail.is_empty() {
+                    self.buffer.push_str(&tail);
+                }
                 let cleaned = strip_think_blocks(&final_text);
                 if self.buffer.trim().is_empty() {
                     if !cleaned.trim().is_empty() {
@@ -71,6 +82,10 @@ impl TelegramStreamSink {
                 self.finished = true;
             }
             AgentEvent::Failed(msg) => {
+                let tail = self.think_filter.flush();
+                if !tail.is_empty() {
+                    self.buffer.push_str(&tail);
+                }
                 if self.buffer.trim().is_empty() {
                     self.buffer = format!("Gagal: {msg}");
                 }
@@ -188,7 +203,11 @@ impl TelegramStreamSink {
 
     async fn send_with_retry(&self, text: &str) -> Result<Message, RequestError> {
         loop {
-            match self.bot.send_message(self.chat_id, text).await {
+            let mut req = self.bot.send_message(self.chat_id, text);
+            if let Some(tid) = self.thread_id {
+                req = req.message_thread_id(tid);
+            }
+            match req.await {
                 Ok(msg) => return Ok(msg),
                 Err(RequestError::RetryAfter(secs)) => {
                     tokio::time::sleep(secs.duration()).await;
@@ -557,7 +576,18 @@ fn strip_think_blocks(input: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::markdown_to_telegram_html;
+    use super::{markdown_to_telegram_html, ThinkTagFilter};
+
+    #[test]
+    fn think_filter_preserves_trailing_chars_on_flush() {
+        let mut f = ThinkTagFilter::default();
+        let mut out = String::new();
+        out.push_str(&f.push("<think>rahasia</think>Halo! "));
+        out.push_str(&f.push("Ada yang bisa di"));
+        out.push_str(&f.push("bantu?"));
+        out.push_str(&f.flush());
+        assert_eq!(out, "Halo! Ada yang bisa dibantu?");
+    }
 
     #[test]
     fn converts_bold_italic_heading_list_and_code() {

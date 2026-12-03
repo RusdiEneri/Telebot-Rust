@@ -3,6 +3,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use schemars::JsonSchema;
+use sqlx::SqlitePool;
+use teloxide::Bot;
 
 use crate::config::Config;
 use crate::domain::error::ToolError;
@@ -10,8 +12,12 @@ use crate::domain::error::ToolError;
 pub use crate::domain::tool::{Tool, ToolCatalog, ToolContext, ToolDefinition, ToolOutput};
 
 pub mod calculator;
+pub mod feed;
 pub mod filesystem;
+pub mod knowledge;
+pub mod reminder;
 pub mod shell;
+pub mod telegram_actions;
 pub mod web_fetch;
 
 pub fn schema_for_tool<T: JsonSchema>() -> serde_json::Value {
@@ -85,7 +91,12 @@ impl ToolCatalog for ToolRegistry {
     }
 }
 
-pub fn register_default_tools(registry: &mut ToolRegistry, config: &Config) {
+pub fn register_default_tools(
+    registry: &mut ToolRegistry,
+    config: &Config,
+    pool: SqlitePool,
+    bot: Bot,
+) {
     registry.register(calculator::CalculatorTool);
     registry.register(filesystem::FilesystemTool::new(config.workspace_root.clone()));
     registry.register(web_fetch::WebFetchTool::new(config.max_tool_output_bytes));
@@ -93,5 +104,8 @@ pub fn register_default_tools(registry: &mut ToolRegistry, config: &Config) {
         config.workspace_root.clone(),
         config.max_tool_output_bytes,
     ));
+    registry.register(knowledge::KnowledgeTool::new(pool.clone()));
+    registry.register(reminder::ReminderTool::new(pool.clone()));
+    registry.register(feed::FeedTool::new(pool, config.max_tool_output_bytes));
+    registry.register(telegram_actions::TelegramActionsTool::new(bot));
 }
-

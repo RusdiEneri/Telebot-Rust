@@ -8,6 +8,7 @@ use crate::domain::error::ToolError;
 #[derive(Debug, Clone)]
 pub struct ToolContext {
     pub chat_id: i64,
+    pub thread_id: Option<i32>,
     pub user_id: u64,
     pub is_admin: bool,
     pub workspace_root: PathBuf,

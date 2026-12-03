@@ -1,16 +1,20 @@
 use std::sync::Arc;
 
 use teloxide::prelude::*;
+use teloxide::types::{InlineKeyboardButton, InlineKeyboardMarkup, ParseMode};
 use teloxide::utils::command::BotCommands;
 
 use crate::agent::AgentOrchestrator;
+use crate::bot::streaming::markdown_to_telegram_html;
 use crate::config::Config;
 
 #[derive(BotCommands, Clone)]
 #[command(rename_rule = "lowercase", description = "Perintah yang tersedia:")]
 pub enum BotCommand {
-    #[command(description = "Mulai interaksi dengan bot")]
+    #[command(description = "Mulai interaksi & tampilkan menu tombol")]
     Start,
+    #[command(description = "Tampilkan menu tombol interaktif")]
+    Menu,
     #[command(description = "Tampilkan daftar perintah")]
     Help,
     #[command(description = "Hapus riwayat percakapan chat ini")]
@@ -19,6 +23,23 @@ pub enum BotCommand {
     Tools,
     #[command(description = "Tampilkan status model dan konfigurasi")]
     Status,
+}
+
+pub fn main_menu_keyboard() -> InlineKeyboardMarkup {
+    InlineKeyboardMarkup::new(vec![
+        vec![
+            InlineKeyboardButton::callback("🧰 Daftar Tools", "menu:tools"),
+            InlineKeyboardButton::callback("📊 Status Bot", "menu:status"),
+        ],
+        vec![
+            InlineKeyboardButton::callback("⏰ Pengingat", "menu:reminders"),
+            InlineKeyboardButton::callback("📚 Knowledge Base", "menu:kb"),
+        ],
+        vec![
+            InlineKeyboardButton::callback("🧹 Reset Chat", "menu:reset"),
+            InlineKeyboardButton::callback("❓ Bantuan", "menu:help"),
+        ],
+    ])
 }
 
 pub async fn handle_command(
@@ -38,22 +59,33 @@ pub async fn handle_command(
     }
 
     match cmd {
-        BotCommand::Start => {
-            bot.send_message(
-                msg.chat.id,
-                "Halo! Saya asisten AI agentic berbasis NVIDIA Nemotron.\n\
-                 Kirim pertanyaan atau tugas apa saja. Gunakan /help untuk melihat perintah.",
-            )
-            .await?;
+        BotCommand::Start | BotCommand::Menu => {
+            let mut req = bot
+                .send_message(
+                    msg.chat.id,
+                    "Halo! Saya asisten AI agentic berbasis NVIDIA Nemotron.\n\
+                     Kirim pertanyaan langsung dengan bahasa sehari-hari, atau pilih menu di bawah:",
+                )
+                .reply_markup(main_menu_keyboard());
+            if let Some(tid) = msg.thread_id {
+                req = req.message_thread_id(tid);
+            }
+            req.await?;
         }
         BotCommand::Help => {
-            bot.send_message(msg.chat.id, BotCommand::descriptions().to_string())
-                .await?;
+            let mut req = bot.send_message(msg.chat.id, BotCommand::descriptions().to_string());
+            if let Some(tid) = msg.thread_id {
+                req = req.message_thread_id(tid);
+            }
+            req.await?;
         }
         BotCommand::Reset => {
             orchestrator.reset_chat(msg.chat.id.0).await?;
-            bot.send_message(msg.chat.id, "Riwayat percakapan telah direset.")
-                .await?;
+            let mut req = bot.send_message(msg.chat.id, "Riwayat percakapan telah direset.");
+            if let Some(tid) = msg.thread_id {
+                req = req.message_thread_id(tid);
+            }
+            req.await?;
         }
         BotCommand::Tools => {
             let is_admin = orchestrator.is_admin(user_id);
@@ -63,11 +95,17 @@ pub async fn handle_command(
                 .map(|t| format!("- `{}`: {}", t.name, t.description))
                 .collect();
             let text = format!(
-                "Tool aktif (status admin: {}):\n{}",
+                "**Tool aktif** (status admin: {}):\n{}",
                 if is_admin { "ya" } else { "tidak" },
                 lines.join("\n")
             );
-            bot.send_message(msg.chat.id, text).await?;
+            let mut req = bot
+                .send_message(msg.chat.id, markdown_to_telegram_html(&text))
+                .parse_mode(ParseMode::Html);
+            if let Some(tid) = msg.thread_id {
+                req = req.message_thread_id(tid);
+            }
+            req.await?;
         }
         BotCommand::Status => {
             let max_steps_str = if orchestrator.max_steps() == 0 {
@@ -94,10 +132,13 @@ pub async fn handle_command(
                     "tidak"
                 }
             );
-            bot.send_message(msg.chat.id, text).await?;
+            let mut req = bot.send_message(msg.chat.id, text);
+            if let Some(tid) = msg.thread_id {
+                req = req.message_thread_id(tid);
+            }
+            req.await?;
         }
     }
 
     Ok(())
 }
-

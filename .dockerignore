@@ -1,0 +1,16 @@
+target/
+.git/
+.github/
+data/
+workspace/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite*
+*.log
+.env
+.env.*
+!.env.example
+README.md
+ARCHITECTURE.md
+

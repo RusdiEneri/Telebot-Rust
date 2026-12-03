@@ -12,10 +12,12 @@ use tracing_subscriber::EnvFilter;
 
 use telebot_rust::agent::orchestrator::{AgentOrchestrator, OrchestratorConfig};
 use telebot_rust::bot;
+use telebot_rust::bot::group::BotIdentity;
 use telebot_rust::config::Config;
 use telebot_rust::domain::{AccessPolicy, LlmClient, MemoryStore, ToolCatalog};
 use telebot_rust::llm::NemotronClient;
 use telebot_rust::memory::HybridMemoryStore;
+use telebot_rust::scheduler;
 use telebot_rust::security::{AllowlistAccessPolicy, UserRateLimiter};
 use telebot_rust::tools::{register_default_tools, ToolRegistry};
 
@@ -63,10 +65,17 @@ async fn main() -> anyhow::Result<()> {
         .await
         .context("gagal menjalankan migrasi database")?;
 
+    let bot = Bot::new(config.telegram_bot_token.expose_secret());
+    let me = bot.get_me().await.context("gagal memanggil Telegram getMe")?;
+    let bot_identity = Arc::new(BotIdentity {
+        id: me.id,
+        username: me.username.clone().unwrap_or_default(),
+    });
+
     let memory: Arc<dyn MemoryStore> =
         Arc::new(HybridMemoryStore::new(pool.clone(), config.max_ram_turns));
     let mut registry = ToolRegistry::new(config.max_tool_output_bytes);
-    register_default_tools(&mut registry, &config);
+    register_default_tools(&mut registry, &config, pool.clone(), bot.clone());
     let tools: Arc<dyn ToolCatalog> = Arc::new(registry);
 
     let llm: Arc<dyn LlmClient> = Arc::new(NemotronClient::new(
@@ -99,11 +108,28 @@ async fn main() -> anyhow::Result<()> {
         orch_cfg,
     ));
 
-    let bot = Bot::new(config.telegram_bot_token.expose_secret());
-    info!(model = %config.nemotron_model, "memulai Telegram agentic bot");
+    let (bg_shutdown_tx, bg_shutdown_rx) = tokio::sync::watch::channel(false);
+    scheduler::spawn_background_workers(
+        pool.clone(),
+        bot.clone(),
+        config.max_tool_output_bytes,
+        bg_shutdown_rx,
+    );
+
+    info!(
+        model = %config.nemotron_model,
+        bot_username = %bot_identity.username,
+        "memulai Telegram agentic bot"
+    );
 
     let mut dispatcher = Dispatcher::builder(bot, bot::build_dispatcher_schema())
-        .dependencies(dptree::deps![orchestrator, rate_limiter, Arc::new(config)])
+        .dependencies(dptree::deps![
+            orchestrator,
+            rate_limiter,
+            Arc::new(config),
+            pool.clone(),
+            bot_identity
+        ])
         .build();
 
     let shutdown_token = dispatcher.shutdown_token();
@@ -123,6 +149,7 @@ async fn main() -> anyhow::Result<()> {
             let _ = tokio::signal::ctrl_c().await;
             info!("menerima SIGINT, memulai graceful shutdown");
         }
+        let _ = bg_shutdown_tx.send(true);
         if let Ok(wait) = shutdown_token.shutdown() {
             wait.await;
         }

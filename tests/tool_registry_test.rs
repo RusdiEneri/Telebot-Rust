@@ -56,6 +56,7 @@ async fn shell_tool_requires_admin() {
 
     let non_admin = ToolContext {
         chat_id: 1,
+        thread_id: None,
         user_id: 42,
         is_admin: false,
         workspace_root: PathBuf::from("."),
@@ -80,6 +81,7 @@ async fn filesystem_tool_blocks_parent_traversal() {
 
     let ctx = ToolContext {
         chat_id: 1,
+        thread_id: None,
         user_id: 42,
         is_admin: false,
         workspace_root: canonical_root,
@@ -104,6 +106,7 @@ async fn registry_truncates_utf8_output_safely() {
 
     let ctx = ToolContext {
         chat_id: 1,
+        thread_id: None,
         user_id: 42,
         is_admin: false,
         workspace_root: PathBuf::from("."),
@@ -126,6 +129,7 @@ async fn calculator_evaluates_precedence_and_parentheses() {
 
     let ctx = ToolContext {
         chat_id: 1,
+        thread_id: None,
         user_id: 42,
         is_admin: false,
         workspace_root: PathBuf::from("."),

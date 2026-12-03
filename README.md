@@ -91,7 +91,7 @@ winget install --id Rustlang.Rustup -e --accept-package-agreements --accept-sour
 winget install --id Microsoft.VisualStudio.2022.BuildTools -e --accept-package-agreements --accept-source-agreements --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
 
 # 2. Buka PowerShell baru agar cargo masuk PATH, lalu clone repository
-git clone <URL_REPOSITORY_ANDA>
+git clone https://github.com/RusdiEneri/Telebot-Rust
 cd Telebot-Rust
 
 # 3. Siapkan konfigurasi
@@ -115,7 +115,7 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
 source "$HOME/.cargo/env"
 
 # 2. Clone repository & siapkan .env
-git clone <URL_REPOSITORY_ANDA>
+git clone https://github.com/RusdiEneri/Telebot-Rust
 cd Telebot-Rust
 cp .env.example .env
 nano .env        # isi token & API key
@@ -167,7 +167,7 @@ sudo journalctl -u telebot-rust -f
 
 ```bash
 # 1. Clone & siapkan .env
-git clone <URL_REPOSITORY_ANDA>
+git clone https://github.com/RusdiEneri/Telebot-Rust
 cd Telebot-Rust
 cp .env.example .env
 nano .env
@@ -198,7 +198,7 @@ pkg update && pkg upgrade -y
 pkg install -y git rust clang pkg-config openssl ca-certificates
 
 # 2. Clone repository & siapkan .env
-git clone <URL_REPOSITORY_ANDA>
+git clone https://github.com/RusdiEneri/Telebot-Rust
 cd Telebot-Rust
 cp .env.example .env
 nano .env   # isi TELEGRAM_BOT_TOKEN & NVIDIA_API_KEY
